@@ -2,10 +2,14 @@
 I record the classes of the arguments that a set of methods receives while some code runs, usually the tests of a project.
 I spy the methods with `MpMethodProxy` and put the evidence in an `AsRegistry`.
 
+I am the entry point of ArgSense. For now it only collects evidence: it raises no critique and proposes no name, so comparing the classes with the argument names is up to the reader.
+
 ## Examples
 
 ```
-AsRecorder exampleRecordDuring
+AsRecorder exampleRecordDuring.
+AsRecorder exampleEvidenceOfOneMethod.
+AsRecorder exampleArgumentsWithSeveralClasses
 ```
 
 ## Design Rationale
@@ -16,17 +20,36 @@ AsRecorder exampleRecordDuring
 
 ## Usage
 
-1. Create me with `forPackages:` or `onMethods:`, and optionally give me a `registry:`.
-2. `runTests` runs the test classes of the packages while recording, and answers the `TestResult`. `recordDuring:` records any other code.
-3. Read the evidence in the registry.
+### Record
 
-I can be used several times: the evidence accumulates. Methods recompiled in between are spied in their current version, but methods added after my creation are not.
-If spies are ever left behind, `AsRecorder uninstallActiveRecorder` removes them.
+1. Create me with `AsRecorder forPackages: aCollectionOfPackages`. Include the test packages: they provide the tests to run. `onMethods:` spies only the given methods.
+2. Send me `runTests` to run these tests while recording. It answers the usual `TestResult`. `recordDuring: aBlock` records any other code and answers the value of the block.
+
+The evidence goes in the shared registry, `AsRegistry uniqueInstance`, unless I am given another one with `registry:`.
+
+### Read the evidence
+
+`registry` answers the registry. Its `recordOf:selector:ifAbsent:` answers the `AsMethodRecord` of a method, whose `evidences` has one `AsArgumentEvidence` per argument, in order. Ask it:
+
+- `classes`: the classes seen, without the one of `nil`
+- `mayBeNil`: whether `nil` was passed
+- `countOf: aClass`: how many times this class was seen
+- `exampleTestFor: aClass`: a test that passed an object of this class
+
+`allRecords` answers all the records. The arguments that received several classes are the first ones to compare with their names.
+An empty evidence means that the method was not executed, not that something is wrong.
+
+### Good to know
+
+- I can be used several times: the evidence accumulates. `AsRegistry uniqueInstance removeAll` starts again from nothing.
+- Methods recompiled between two recordings are spied in their current version. Methods added after my creation are not spied: create another recorder.
+- Do not compile methods in the spied classes, or in their subclasses, during a recording. In Pharo 15 it fails, because `MpHiddenSelector` does not understand `isScopedSelector`.
+- If an interrupted recording leaves spies behind, `AsRecorder uninstallActiveRecorder` removes them.
 
 ## Implementation Notes
 
 - Installing or uninstalling any `MpMethodProxy` turns off the instrumentation of all of them. It is turned on once all my spies are in place.
-- When a spied method is recompiled during the recording, `MpMethodProxy>>uninstall` does nothing and leaves the old method under its hidden selector. `removeHiddenMethodOf:` removes it, and the new method stays.
+- When a spied method is replaced during the recording, `MpMethodProxy>>uninstall` does nothing and leaves the old method under its hidden selector. `removeHiddenMethodOf:` removes it, and the new method stays.
 "
 Class {
 	#name : 'AsRecorder',
@@ -54,6 +77,33 @@ AsRecorder class >> activeRecorder [
 AsRecorder class >> activeRecorder: aRecorder [
 
 	activeRecorder := aRecorder
+]
+
+{ #category : 'examples' }
+AsRecorder class >> exampleArgumentsWithSeveralClasses [
+	"The records of the methods having an argument that received objects of several classes: the first ones to compare with their argument names."
+
+	<example>
+	| recorder |
+	recorder := self instanceForCountOf.
+	recorder recordDuring: [
+		AsArgumentEvidence instanceStringOrNil
+			countOf: ByteString;
+			countOf: Array ].
+	^ (recorder registry allRecords select: [ :record | record evidences anySatisfy: [ :evidence | evidence classes size > 1 ] ])
+		  inspect
+]
+
+{ #category : 'examples' }
+AsRecorder class >> exampleEvidenceOfOneMethod [
+	"The evidence for the argument of one method, found in the registry by class and selector."
+
+	<example>
+	| recorder record |
+	recorder := self instanceForCountOf.
+	recorder recordDuring: [ AsArgumentEvidence instanceStringOrNil countOf: ByteString ].
+	record := recorder registry recordOf: AsArgumentEvidence selector: #countOf: ifAbsent: [ nil ].
+	^ record evidences first inspect
 ]
 
 { #category : 'examples' }
