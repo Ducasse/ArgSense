@@ -72,3 +72,7 @@ Find the arguments that received several classes. They are the first ones to com
 - If an interrupted recording leaves spies behind, `AsRecorder uninstallActiveRecorder` removes them.
 
 The comment of the class `AsRecorder` gives more details and runnable examples.
+
+## License
+
+ArgSense is distributed under the [MIT license](LICENSE).
