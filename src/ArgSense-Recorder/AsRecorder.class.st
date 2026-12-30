@@ -50,46 +50,6 @@ An empty evidence means that the method was not executed, not that something is 
 
 - Installing or uninstalling any `MpMethodProxy` turns off the instrumentation of all of them. It is turned on once all my spies are in place.
 - When a spied method is replaced during the recording, `MpMethodProxy>>uninstall` does nothing and leaves the old method under its hidden selector. `removeHiddenMethodOf:` removes it, and the new method stays.
-
-
-1. Record while a project’s tests run
-
-```
-recorder := AsRecorder forPackages: ({ 'Microdown'. 'Microdown-Tests' }
-	collect: [ :each | PackageOrganizer default packageNamed: each ]).
-recorder runTests.
-```
-
-Include the test packages: they provide the tests to run. runTests answers the usual test result. I haven’t tried all the Microdown tests yet, only 4 classes, so I don’t know how long this takes.
-
-Or record any other code
-
-recorder recordDuring: [ Microdown parse: '# Hello *world*' ].
-
-2. Look at one method
-
-```
-(recorder registry
-	recordOf: MicInlineBlockWithUrl class
-	selector: #parse:stream:for:
-	ifAbsent: [ nil ]) inspect.
-```
-The record has one evidence per argument, in order. You can ask each evidence for:
-
-Message	Answer
--classes	the classes seen, without nil
--mayBeNil	whether nil was passed
--countOf: ByteString	how many times that class was seen
--exampleTestFor: ByteString	a test that passed it
-
-3. Find arguments that received several classes
-
-These are the most interesting ones to check against their names:
-
-```
-(recorder registry allRecords select: [ :each |
-	each evidences anySatisfy: [ :evidence | evidence classes size > 1 ] ]) inspect.
-```
 "
 Class {
 	#name : 'AsRecorder',
