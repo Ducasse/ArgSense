@@ -58,7 +58,9 @@ AsNameInterpreterTest >> setUp [
 			               (self newClass: #FooLinkBlock from: block).
 			               (self newClass: #FooListBlock from: block).
 			               (self newClass: #FooListWriter from: Object).
+			               (self newClass: #FooStringMorph from: Object).
 			               (self newClass: #FooText from: Object).
+			               (self newClass: #FooTreeWriter from: Object).
 			               (self newClass: #BarParser from: Object) };
 		               yourself
 ]
@@ -113,6 +115,15 @@ AsNameInterpreterTest >> testLongestEnding [
 ]
 
 { #category : 'tests' }
+AsNameInterpreterTest >> testNoCommonEndingWhenSeveralAreEquallyFrequent [
+
+	interpreter projectClasses: {
+		(environment at: #FooHeaderBlock).
+		(environment at: #FooTreeWriter) }.
+	self assert: 'aHeader' suggests: nil by: #role
+]
+
+{ #category : 'tests' }
 AsNameInterpreterTest >> testObjectSuggestsNothing [
 
 	self assert: 'anObject' suggests: nil by: #role
@@ -122,6 +133,13 @@ AsNameInterpreterTest >> testObjectSuggestsNothing [
 AsNameInterpreterTest >> testProjectClassStart [
 
 	self assert: 'aHeader' suggests: #FooHeaderBlock by: #projectClassStart
+]
+
+{ #category : 'tests' }
+AsNameInterpreterTest >> testProjectClassStartNeedsTheCommonEnding [
+	"Most Foo classes end with Block: Writer cannot be left out of FooTreeWriter"
+
+	self assert: 'aTree' suggests: nil by: #role
 ]
 
 { #category : 'tests' }

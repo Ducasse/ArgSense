@@ -13,7 +13,7 @@ Only names starting with `a`, `an` or `another` suggest a type. I try these rule
 
 - `#convention`: a usual Pharo name. `aBlock` is a `BlockClosure`.
 - `#projectClass`: a class of the project without its prefix. In Microdown, `aCodeBlock` is a `MicCodeBlock`.
-- `#projectClassStart`: the first words of such a class. `aHeader` is a `MicHeaderBlock`.
+- `#projectClassStart`: the first words of such a class, when it ends with the most common last word of the project. `aHeader` is a `MicHeaderBlock`, because `Block` is the usual ending in Microdown.
 - `#className`: the full name of a class of the image. `aString` is a `String`.
 - `#ending`: the longest ending that is a convention, a class of the project without its prefix, or the full name of a class. `aTokenStream` is a `Stream`.
 
@@ -24,6 +24,8 @@ Two rules give no type:
 
 The project classes come before the other classes: in Microdown, `aLink` is a `MicLinkBlock`, not the `Link` of Pharo. They also come before the endings, otherwise `aCodeBlock` would be a `BlockClosure`. For the same reason, endings are ignored when the name contains the prefix of the project, as `aMicCenterBlock`.
 
+People leave out the ending that most classes of a project share, not the word that tells what the class is. In Bloc, `anObject` is therefore not a `BlObjectPool`, nor `aNumber` a `BlNumberTransition`.
+
 When several unrelated classes match, I choose none.
 
 ## Usage
@@ -33,6 +35,7 @@ Create me with `forPackages:`, giving the packages of the project, then send `in
 ## Invariants and Assumptions
 
 - A prefix is the first word of at least two class names of the project. It is deduced, not declared.
+- The common ending is deduced too. When two endings are equally frequent, there is none, and `#projectClassStart` finds nothing.
 - Test classes of the project are ignored.
 "
 Class {
@@ -41,7 +44,8 @@ Class {
 	#instVars : [
 		'environment',
 		'projectNouns',
-		'projectPrefixes'
+		'projectPrefixes',
+		'commonEnding'
 	],
 	#category : 'ArgSense-Core',
 	#package : 'ArgSense-Core'
@@ -155,6 +159,18 @@ AsNameInterpreter >> isWordStart: index in: aString [
 	^ index < aString size and: [ (aString at: index + 1) isLowercase ]
 ]
 
+{ #category : 'initialization' }
+AsNameInterpreter >> mostFrequentOf: aCollection [
+	"Answer nil when several elements are equally frequent"
+
+	| bag highest candidates |
+	bag := aCollection asBag.
+	highest := bag asSet inject: 0 into: [ :max :each | max max: (bag occurrencesOf: each) ].
+	candidates := bag asSet select: [ :each | (bag occurrencesOf: each) = highest ].
+	candidates size = 1 ifFalse: [ ^ nil ].
+	^ candidates anyOne
+]
+
 { #category : 'private - rules' }
 AsNameInterpreter >> projectClassNamed: words [
 
@@ -163,9 +179,13 @@ AsNameInterpreter >> projectClassNamed: words [
 
 { #category : 'private - rules' }
 AsNameInterpreter >> projectClassStartingWith: words [
-	"aHeader finds MicHeaderBlock"
+	"aHeader finds MicHeaderBlock, because Block is the usual ending in Microdown. anObject does not find BlObjectPool: Pool says what the class is, so nobody would leave it out"
 
-	^ self rootOf: (projectNouns keys select: [ :each | (projectNouns at: each) beginsWith: words ])
+	| root |
+	root := self rootOf: (projectNouns keys select: [ :each | (projectNouns at: each) beginsWith: words ]).
+	root ifNil: [ ^ nil ].
+	(projectNouns at: root) last = commonEnding ifFalse: [ ^ nil ].
+	^ root
 ]
 
 { #category : 'initialization' }
@@ -182,7 +202,8 @@ AsNameInterpreter >> projectClasses: aCollection [
 	projectNouns := wordsOfClasses collect: [ :words |
 		                (words size > 1 and: [ self startsWithPrefix: words ])
 			                ifTrue: [ words allButFirst ]
-			                ifFalse: [ words ] ]
+			                ifFalse: [ words ] ].
+	commonEnding := self mostFrequentOf: (projectNouns values collect: [ :each | each last ])
 ]
 
 { #category : 'private - rules' }
